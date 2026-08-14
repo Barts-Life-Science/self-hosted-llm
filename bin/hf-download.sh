@@ -3,8 +3,8 @@ set -euo pipefail
 
 # Download a model from the Hugging Face Hub into the default HF cache
 # (~/.cache/huggingface/hub, or $HF_HOME/hub, or $HF_HUB_CACHE if set),
-# then copy the snapshot (dereferencing symlinks) into ~/models/<dest-name>
-# so it is ready for vLLM and upload-model.sh.
+# then move the model files into ~/models/<dest-name> so they are ready
+# for upload-model.sh. The HF cache entry is removed after the move.
 
 usage() {
     cat <<'USAGE'
