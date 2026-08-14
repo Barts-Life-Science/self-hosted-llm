@@ -1,0 +1,16 @@
+model: /home/tony/models/qwen-next
+served_model_name: qwen-next
+dtype: auto
+gpu_memory_utilization: 0.98
+tensor_parallel_size: 1
+max_model_len: 131072
+enable_prefix_caching: true
+enable_chunked_prefill: true
+max_num_batched_tokens: 65536
+max_num_seqs: 8
+kv_offloading_size: 32
+port: 8000
+host: 0.0.0.0
+trust_remote_code: true
+enable_auto_tool_choice: true
+tool_call_parser: qwen3_xml

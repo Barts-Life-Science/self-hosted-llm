@@ -1,0 +1,19 @@
+model_list:
+  - model_name: qwen-next
+    litellm_params: &qwen_backend
+      model: openai/qwen-next
+      api_base: os.environ/QWEN_NEXT_URL
+      api_key: os.environ/QWEN_NEXT_TOKEN
+  # Accept Claude model names so Claude Code works without model overrides
+  - model_name: claude-sonnet-4-6
+    litellm_params: *qwen_backend
+  - model_name: claude-haiku-4-5
+    litellm_params: *qwen_backend
+  - model_name: claude-opus-5
+    litellm_params: *qwen_backend
+  - model_name: claude-fable-5
+    litellm_params: *qwen_backend
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY   # protects LiteLLM proxy itself
+

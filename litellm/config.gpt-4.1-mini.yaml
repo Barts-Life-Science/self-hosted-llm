@@ -1,0 +1,13 @@
+model_list:
+  - model_name: "*"
+    litellm_params:
+      model: azure/gpt-4.1-mini
+      api_base: os.environ/AZURE_GPT_API_BASE
+      api_version: "2025-01-01-preview"
+      api_key: os.environ/AZURE_GPT_API_KEY
+      max_tokens: 32768
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY   # protects LiteLLM proxy itself
+  disable_spend_logs: true
+
