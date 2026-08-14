@@ -6,11 +6,33 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SERVICE_USER="${SERVICE_USER:-$(id -un)}"
 ENV_FILE="${ENV_FILE:-/etc/vllm/vllm.env}"
 SERVICE_NAME="vllm"
+INSTALL_VLLM="${INSTALL_VLLM:-auto}"   # auto | force | skip
+
+case "$INSTALL_VLLM" in
+    force)
+        "$SCRIPT_DIR/install-vllm.sh"
+        hash -r
+        ;;
+    auto)
+        if ! command -v vllm > /dev/null; then
+            "$SCRIPT_DIR/install-vllm.sh"
+            hash -r
+        fi
+        ;;
+    skip) ;;
+    *)
+        echo "error: INSTALL_VLLM must be one of: auto, force, skip (got '$INSTALL_VLLM')" >&2
+        exit 1
+        ;;
+esac
 
 if ! VLLM_BIN="$(command -v vllm)"; then
-    echo "error: 'vllm' not found in PATH" >&2
+    echo "error: 'vllm' not found in PATH — run $SCRIPT_DIR/install-vllm.sh" >&2
     exit 1
 fi
+# Resolve through the /usr/local/bin symlink so the unit's PATH points at the
+# venv itself — vllm spawns child processes that must find their own deps.
+VLLM_BIN="$(readlink -f "$VLLM_BIN")"
 VLLM_BINDIR="$(dirname "$VLLM_BIN")"
 
 echo "Installing vllm systemd service"

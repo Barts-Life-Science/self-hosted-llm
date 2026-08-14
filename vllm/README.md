@@ -6,18 +6,40 @@ Runs the qwen-next model as an OpenAI-compatible API on port 8000, managed by sy
 
 - Linux with systemd and sudo access
 - NVIDIA GPU with CUDA drivers installed
-- `vllm` on `PATH` (e.g. activate your venv before running the installer)
+- `python3` with the `venv` module (`sudo apt-get install -y python3-venv`)
 - Model weights at the path set by `model:` in `qwen-next.yaml` — fetch them with `../bin/hf-download.sh <owner>/<model>`, which prints the snapshot path to use
 
 ## Install
 
 ```bash
-chmod +x install.sh serve.sh
+chmod +x install.sh install-vllm.sh serve.sh
 ./install.sh
 sudo systemctl start vllm
 ```
 
-The script registers and enables the service but does not start it, so you can verify configuration first.
+`install.sh` installs vllm itself if it is not already on `PATH`, then registers and enables the service. It does not start the service, so you can verify configuration first.
+
+### The vllm runtime — `install-vllm.sh`
+
+Installs vllm into a root-owned venv at `/opt/vllm` and symlinks `/usr/local/bin/vllm` to it, so the service does not depend on any user's Python environment. Run it directly to install or upgrade the runtime on its own. It pulls several GB (vllm plus CUDA-enabled torch wheels).
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `VENV_DIR` | `/opt/vllm` | Where the venv is created |
+| `BIN_LINK` | `/usr/local/bin/vllm` | Symlink placed on `PATH` |
+| `PYTHON` | `python3` | Interpreter used to build the venv |
+| `VLLM_VERSION` | — | Pin a release, e.g. `VLLM_VERSION=0.11.0` |
+| `VLLM_PIP_ARGS` | — | Extra pip flags, e.g. `--extra-index-url ...` |
+
+`install.sh` controls this step with `INSTALL_VLLM`:
+
+```bash
+INSTALL_VLLM=auto  ./install.sh   # default — install only if vllm is missing
+INSTALL_VLLM=force ./install.sh   # install or upgrade the runtime, then the service
+INSTALL_VLLM=skip  ./install.sh   # service only; use the vllm already on PATH
+```
+
+`install-vllm.sh` refuses to overwrite `/usr/local/bin/vllm` if it exists as a real file rather than a symlink. Upgrading the venv replaces vllm's site-packages, so any local patches to vllm source (see `TODO.md`) are lost and must be reapplied.
 
 **Install as a different user:**
 ```bash
@@ -90,4 +112,8 @@ sudo systemctl disable --now vllm
 sudo rm /etc/systemd/system/vllm.service
 sudo rm -rf /etc/vllm
 sudo systemctl daemon-reload
+
+# also remove the runtime installed by install-vllm.sh
+sudo rm -f /usr/local/bin/vllm
+sudo rm -rf /opt/vllm
 ```

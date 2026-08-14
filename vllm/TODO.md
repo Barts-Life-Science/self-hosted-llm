@@ -2,7 +2,7 @@
 
 ## Installation
 
-- [ ] Write a script to install vllm system-wide (e.g. into `/usr/local/bin` or a shared venv under `/opt`) so the service doesn't depend on a user's local Python environment and `PATH` injection isn't needed in the unit file.
+- [x] Write a script to install vllm system-wide — `install-vllm.sh` builds a root-owned venv at `/opt/vllm` and symlinks `/usr/local/bin/vllm`. `install.sh` calls it when vllm is absent (`INSTALL_VLLM=auto|force|skip`). The unit still sets `PATH` to the venv's `bin` so vllm's child processes resolve their own deps.
 - [ ] `hermes_tool_parser.py` `extract_tool_calls` (non-streaming path) silently drops tool calls when the model emits `<tool_call>\n</tool_call>` (bare newline, no JSON). Patched locally: strip + skip empty captures before `json.loads`, matching what `_extract_tool_call_jsons` already does in the streaming path. Will be lost on vllm upgrade — watch for an upstream fix and drop the patch then.
 
 ## Security

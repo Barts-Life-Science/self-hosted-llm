@@ -59,6 +59,8 @@ bash vllm/serve.sh
 
 Or as a managed service: `bash vllm/install.sh && sudo systemctl start vllm`.
 
+`vllm/install.sh` installs the runtime first when `vllm` is missing from `PATH`, by calling `vllm/install-vllm.sh` (root-owned venv at `/opt/vllm`, symlinked to `/usr/local/bin/vllm`). Control with `INSTALL_VLLM=auto|force|skip`; pin a release with `VLLM_VERSION`.
+
 ### Verify endpoints
 ```bash
 curl http://localhost:4000/health/liveliness          # LiteLLM health
