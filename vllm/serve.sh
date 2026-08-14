@@ -11,5 +11,17 @@ if [[ -z "${VLLM_API_KEY:-}" ]]; then
     exit 1
 fi
 
-exec vllm serve --config "$SCRIPT_DIR/qwen-next.yaml" \
+# The unit bakes these in at install time. When run by hand they are unset, so
+# fall back to the same discovery the installer used.
+if [[ -z "${VLLM_MODEL_DIR:-}" || -z "${VLLM_CONFIG:-}" ]]; then
+    IFS=$'\t' read -r VLLM_MODEL_DIR VLLM_CONFIG < <("$SCRIPT_DIR/select-model.sh")
+fi
+
+echo "model  : $VLLM_MODEL_DIR"
+echo "config : $VLLM_CONFIG"
+
+# The model directory is passed positionally so it wins over any `model:` left
+# in the config file — the discovered path is authoritative.
+exec vllm serve "$VLLM_MODEL_DIR" \
+  --config "$VLLM_CONFIG" \
   --api-key "${VLLM_API_KEY}"

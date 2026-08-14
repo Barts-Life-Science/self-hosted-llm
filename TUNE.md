@@ -1,6 +1,6 @@
 # vLLM Tuning Guide
 
-A step-by-step process for tuning `vllm/qwen-next.yaml` to match the hardware it runs on.
+A step-by-step process for tuning a `vllm/<model-name>.yaml` to match the hardware it runs on. The worked example throughout is `vllm/qwen3-next-80b-a3b-instruct.yaml`.
 Work through each section in order: gather facts first, then decide, then apply and verify.
 
 ---
@@ -55,7 +55,7 @@ nproc
 vllm --version
 
 # Model size on disk
-du -sh /home/tony/models/qwen-next
+du -sh ~/models/qwen3-next-80b-a3b-instruct
 ```
 
 Write down: GPU VRAM (GiB), system RAM (GiB), vLLM version.
@@ -122,7 +122,7 @@ or reduce `max_model_len`.
 
 ```bash
 # Check the model's native context length:
-cat /home/tony/models/qwen-next/config.json | python3 -c \
+cat ~/models/qwen3-next-80b-a3b-instruct/config.json | python3 -c \
   "import json,sys; c=json.load(sys.stdin); print(c.get('max_position_embeddings') or c.get('seq_length'))"
 ```
 
@@ -197,12 +197,12 @@ Older vLLM builds (pre-0.20 approx) used `num_scheduler_steps` instead. Check
 
 ## 8. Apply and validate
 
-Edit `vllm/qwen-next.yaml` with your chosen values, then:
+Edit `vllm/qwen3-next-80b-a3b-instruct.yaml` with your chosen values, then:
 
 ```bash
 # Dry-run: does vLLM accept the config without errors?
 source vllm/env.sh
-vllm serve --config vllm/qwen-next.yaml --api-key test --help 2>&1 \
+vllm serve --config vllm/qwen3-next-80b-a3b-instruct.yaml --api-key test --help 2>&1 \
   | grep -i "unrecognized\|error\|invalid" | head -10
 # If that grep returns nothing, the config parsed cleanly.
 
@@ -246,7 +246,7 @@ watch -n1 'nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,nohea
 
 ---
 
-## Current config (`vllm/qwen-next.yaml`) and rationale
+## Current config (`vllm/qwen3-next-80b-a3b-instruct.yaml`) and rationale
 
 | Parameter | Value | Why |
 |---|---|---|

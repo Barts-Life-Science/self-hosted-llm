@@ -7,7 +7,7 @@
 
 ## Security
 
-- [ ] Restrict network exposure: `host: 0.0.0.0` in `qwen-next.yaml` binds to all interfaces. Bind to localhost and put a reverse proxy (nginx/caddy) in front for TLS termination if the endpoint is externally reachable. Currently relies on a cloud NSG for inbound restriction.
+- [ ] Restrict network exposure: `host: 0.0.0.0` in the model configs binds to all interfaces. Bind to localhost and put a reverse proxy (nginx/caddy) in front for TLS termination if the endpoint is externally reachable. Currently relies on a cloud NSG for inbound restriction.
 
 ## Reliability
 
@@ -20,4 +20,5 @@
 
 ## Configuration
 
-- [ ] Move the model path out of `qwen-next.yaml` into `vllm.env` (or a separate var file) so the same config file works across machines with different model mount points.
+- [x] Move the model path out of the YAML — `select-model.sh` discovers the model under `/opt/models` or `~/models` and pairs it with `<model-name>.yaml`, passing the path to vLLM positionally. The configs are now portable across machines with different mount points.
+- [ ] Build a tuned config per model type. Only `qwen3-next-80b-a3b-instruct.yaml` exists, so every other model needs its YAML written before the installer will run. Each needs its own `gpu_memory_utilization`, `max_model_len` and `tool_call_parser` for the model's size, quantisation and chat template. The five machine/model pairings in `bin/README.txt` are the obvious set to write.

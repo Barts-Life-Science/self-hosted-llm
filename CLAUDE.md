@@ -49,7 +49,7 @@ bash litellm/lite-me.sh config.gpt-4.1-mini.yaml
 ```bash
 bash bin/hf-download.sh <owner>/<model> [--revision REF] [--exclude '*.bin']
 ```
-Downloads into the default HF cache (`$HF_HUB_CACHE`, else `$HF_HOME/hub`, else `~/.cache/huggingface/hub`) and prints the snapshot path for `model:` in `vllm/qwen-next.yaml`. Uses `huggingface_hub.snapshot_download` rather than the `hf` CLI. `--dry-run` reports the resolved commit and total size without downloading. Set `HF_TOKEN` for gated repos.
+Downloads into the default HF cache (`$HF_HUB_CACHE`, else `$HF_HOME/hub`, else `~/.cache/huggingface/hub`), then stages the snapshot under `~/models/<dest-name>` where `select-model.sh` will find it. Uses `huggingface_hub.snapshot_download` rather than the `hf` CLI. `--dry-run` reports the resolved commit and total size without downloading. Set `HF_TOKEN` for gated repos.
 
 ### Start vLLM model server
 ```bash
@@ -84,7 +84,7 @@ conda run -n litellm litellm --config <config-file> --host 127.0.0.1 --port 4000
 |------|---------|
 | `litellm/config.qwen-next.yaml` | Routes Claude model names to the vLLM backend at `$QWEN_NEXT_URL` |
 | `litellm/config.gpt-4.1-mini.yaml` | Routes to Azure Foundry gpt-4.1-mini at `$AZURE_GPT_API_BASE` |
-| `vllm/qwen-next.yaml` | vLLM server config — see table below |
+| `vllm/qwen3-next-80b-a3b-instruct.yaml` | vLLM server config, named for its model directory — see table below |
 | `litellm/environment.yaml` | Conda env: Python 3.11 + `litellm[proxy]` |
 | `TUNE.md` | Why the vLLM tuning values are what they are |
 
@@ -97,7 +97,7 @@ conda run -n litellm litellm --config <config-file> --host 127.0.0.1 --port 4000
 
 ## Qwen-next vLLM Notes
 
-- Model path is set by `model:` in `vllm/qwen-next.yaml` — change it to match your weights location
+- The model is discovered by `vllm/select-model.sh`: first directory containing a `config.json` under `/opt/models` then `~/models` (override with `VLLM_MODELS_DIRS`). Its config must be `vllm/<model-dir-name>.yaml` — a missing config is a hard error, not a fallback. `install.sh` resolves both and bakes them into the unit as `VLLM_MODEL_DIR` / `VLLM_CONFIG`
 - Tool calling uses the `qwen3_xml` parser (`tool_call_parser` in the config)
 - Prefix caching and chunked prefill enabled
 
@@ -111,4 +111,4 @@ Current tuning, for a dedicated single-user A100 80GB (see `TUNE.md` for rationa
 | `max_num_seqs` | `8` |
 | `tool_call_parser` | `qwen3_xml` |
 
-`host: 0.0.0.0` in `qwen-next.yaml` binds all interfaces. That is only safe behind a firewall or NSG that restricts inbound access — see `vllm/TODO.md`.
+`host: 0.0.0.0` in the model config binds all interfaces. That is only safe behind a firewall or NSG that restricts inbound access — see `vllm/TODO.md`.

@@ -29,7 +29,7 @@ Claude Code speaks the Anthropic API. LiteLLM translates that to whatever the ba
 ```bash
 # 0. Model weights (into the default HF cache; prints the snapshot path)
 bash bin/hf-download.sh Qwen/Qwen3-Next-80B-A3B-Instruct --exclude '*.bin'
-#    then set `model:` in vllm/qwen-next.yaml to the printed path
+#    weights land in ~/models/<name>; vllm/<name>.yaml must exist to match
 
 # 1. vLLM
 bash vllm/install.sh
@@ -67,6 +67,6 @@ This is infrastructure for one specific setup, published as a worked example rat
 - Linux with systemd and sudo
 - An NVIDIA GPU; the vLLM config is tuned for a dedicated single-user A100 80GB
 - `conda` available for the LiteLLM environment
-- `vllm/qwen-next.yaml` sets `host: 0.0.0.0`, which is only safe behind a firewall or cloud NSG restricting inbound access
+- `vllm/qwen3-next-80b-a3b-instruct.yaml` sets `host: 0.0.0.0`, which is only safe behind a firewall or cloud NSG restricting inbound access
 
 Each service's `TODO.md` lists known gaps and workarounds still in place.

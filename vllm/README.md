@@ -7,7 +7,8 @@ Runs the qwen-next model as an OpenAI-compatible API on port 8000, managed by sy
 - Linux with systemd and sudo access
 - NVIDIA GPU with CUDA drivers installed
 - `python3` with the `venv` module (`sudo apt-get install -y python3-venv`)
-- Model weights at the path set by `model:` in `qwen-next.yaml` — fetch them with `../bin/hf-download.sh <owner>/<model>`, which prints the snapshot path to use
+- Model weights in `/opt/models/<name>` or `~/models/<name>` — fetch them with `../bin/hf-download.sh <owner>/<model>`, which stages them under `~/models/`
+- A config file `<name>.yaml` in this directory matching the model directory name
 
 ## Install
 
@@ -68,9 +69,26 @@ If `/etc/vllm/vllm.env` already exists the installer leaves it untouched. To rot
 
 For local (non-systemd) runs, `serve.sh` reads the variable from the environment; the gitignored `vllm/env.sh` is a convenient place to export it.
 
-### Model and server settings — `qwen-next.yaml`
+### Model selection — `select-model.sh`
 
-Tuned for a dedicated single-user A100 80GB. See `../TUNE.md` for the reasoning behind each value.
+The model is discovered, not configured. `select-model.sh` searches `/opt/models` then `~/models` (override with `VLLM_MODELS_DIRS`) and takes the first directory containing a `config.json`. Within a directory the order is alphabetical, so the choice is stable across runs.
+
+The config must be `<model-dir-name>.yaml` in this directory. A model called `qwen3-32b-awq` requires `qwen3-32b-awq.yaml`. There is no fallback config: serving a model under another model's tuning produces bad results quietly, so a missing config is a hard error naming the file it wanted and listing the configs that do exist.
+
+`install.sh` resolves this at install time — a missing config fails the install rather than producing a service that crash-loops — and bakes the result into the unit as `VLLM_MODEL_DIR` and `VLLM_CONFIG`. `serve.sh` uses those when set and re-runs discovery when they are not, so a manual `bash serve.sh` behaves the same way.
+
+To switch models: stage new weights, add the matching YAML, and re-run `./install.sh`.
+
+```bash
+bash select-model.sh                                   # print chosen model and config
+VLLM_MODELS_DIRS="/mnt/big/models" bash select-model.sh # search somewhere else
+```
+
+The model directory is passed to vLLM positionally, so it overrides any `model:` line left in the YAML.
+
+### Model and server settings — `<model-name>.yaml`
+
+`qwen3-next-80b-a3b-instruct.yaml` is the worked example, tuned for a dedicated single-user A100 80GB. See `../TUNE.md` for the reasoning behind each value. Copy it to a new `<model-name>.yaml` and retune for each model you serve.
 
 | Field | Value | Notes |
 |-------|-------|-------|
@@ -83,7 +101,7 @@ Tuned for a dedicated single-user A100 80GB. See `../TUNE.md` for the reasoning 
 | `max_num_seqs` | `8` | Max concurrent sequences |
 | `tool_call_parser` | `qwen3_xml` | Tool-call format emitted by the model |
 
-After editing `qwen-next.yaml`, restart the service. No reinstall needed — `serve.sh` resolves the config path relative to itself.
+After editing the active YAML, restart the service. No reinstall needed — the unit points at the config by path. Reinstall only when the model itself changes.
 
 ## Service management
 

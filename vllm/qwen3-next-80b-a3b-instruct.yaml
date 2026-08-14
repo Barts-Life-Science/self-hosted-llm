@@ -1,4 +1,7 @@
-model: /home/tony/models/qwen-next
+# No `model:` here — select-model.sh discovers the directory and passes it
+# positionally. This file must be named after that directory.
+# served_model_name is the API-visible name; litellm/config.qwen-next.yaml
+# routes to it, so changing it breaks the proxy.
 served_model_name: qwen-next
 dtype: auto
 gpu_memory_utilization: 0.98

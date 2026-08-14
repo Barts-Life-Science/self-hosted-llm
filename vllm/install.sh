@@ -35,11 +35,17 @@ fi
 VLLM_BIN="$(readlink -f "$VLLM_BIN")"
 VLLM_BINDIR="$(dirname "$VLLM_BIN")"
 
+# Resolve the model and its config now, so a missing config fails here rather
+# than as a service that crash-loops after install.
+IFS=$'\t' read -r MODEL_DIR MODEL_CONFIG < <("$SCRIPT_DIR/select-model.sh")
+
 echo "Installing vllm systemd service"
 echo "  user       : $SERVICE_USER"
 echo "  env file   : $ENV_FILE"
 echo "  serve.sh   : $SCRIPT_DIR/serve.sh"
 echo "  vllm       : $VLLM_BIN"
+echo "  model      : $MODEL_DIR"
+echo "  config     : $MODEL_CONFIG"
 echo ""
 
 # Install environment file
@@ -64,7 +70,7 @@ fi
 # Generate service unit with resolved paths
 sudo tee /etc/systemd/system/${SERVICE_NAME}.service > /dev/null <<EOF
 [Unit]
-Description=vLLM model server (qwen-next)
+Description=vLLM model server ($(basename "$MODEL_DIR"))
 After=network.target
 
 [Service]
@@ -74,6 +80,8 @@ Group=${SERVICE_USER}
 WorkingDirectory=${SCRIPT_DIR}
 EnvironmentFile=${ENV_FILE}
 Environment=PATH=${VLLM_BINDIR}:/usr/local/bin:/usr/bin:/bin
+Environment=VLLM_MODEL_DIR=${MODEL_DIR}
+Environment=VLLM_CONFIG=${MODEL_CONFIG}
 ExecStart=${SCRIPT_DIR}/serve.sh
 ExecStartPost=/bin/bash -c 'for i in \$(seq 150); do curl -sf http://localhost:8000/health >/dev/null 2>&1 && exit 0; sleep 2; done; exit 1'
 Restart=on-failure
