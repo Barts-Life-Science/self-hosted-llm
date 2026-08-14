@@ -7,7 +7,7 @@ Runs the qwen-next model as an OpenAI-compatible API on port 8000, managed by sy
 - Linux with systemd and sudo access
 - NVIDIA GPU with CUDA drivers installed
 - `vllm` on `PATH` (e.g. activate your venv before running the installer)
-- Model weights at the path set by `model:` in `qwen-next.yaml`
+- Model weights at the path set by `model:` in `qwen-next.yaml` — fetch them with `../bin/hf-download.sh <owner>/<model>`, which prints the snapshot path to use
 
 ## Install
 

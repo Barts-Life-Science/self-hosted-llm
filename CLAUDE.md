@@ -45,6 +45,12 @@ bash litellm/lite-me.sh config.gpt-4.1-mini.yaml
 ```
 `lite-me.sh` kills stale litellm on port 4000, starts litellm via conda bound to `127.0.0.1`, waits for `/health/liveliness`, unsets `ANTHROPIC_*`/`CLAUDE_*` env vars, sets `ANTHROPIC_BASE_URL` and `ANTHROPIC_API_KEY`, then launches Claude Code with an empty MCP config. It cleans up litellm on exit.
 
+### Download model weights
+```bash
+bash bin/hf-download.sh <owner>/<model> [--revision REF] [--exclude '*.bin']
+```
+Downloads into the default HF cache (`$HF_HUB_CACHE`, else `$HF_HOME/hub`, else `~/.cache/huggingface/hub`) and prints the snapshot path for `model:` in `vllm/qwen-next.yaml`. Uses `huggingface_hub.snapshot_download` rather than the `hf` CLI. `--dry-run` reports the resolved commit and total size without downloading. Set `HF_TOKEN` for gated repos.
+
 ### Start vLLM model server
 ```bash
 source vllm/env.sh        # local, gitignored; exports VLLM_API_KEY

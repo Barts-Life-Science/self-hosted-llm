@@ -11,6 +11,7 @@ Two independent systemd units, each with an installer that generates the unit fi
 
 | Directory | What it does |
 |-----------|--------------|
+| `bin/` | Helper scripts — `hf-download.sh` fetches model weights from Hugging Face |
 | `vllm/` | Serves a local model as an OpenAI-compatible API on port 8000 |
 | `litellm/` | Proxy on port 4000; maps Claude model names onto whichever backend is configured |
 | `claude/` | Launches Claude Code pointed at the proxy, with MCP disabled |
@@ -26,6 +27,10 @@ Claude Code speaks the Anthropic API. LiteLLM translates that to whatever the ba
 ## Quick start
 
 ```bash
+# 0. Model weights (into the default HF cache; prints the snapshot path)
+bash bin/hf-download.sh Qwen/Qwen3-Next-80B-A3B-Instruct --exclude '*.bin'
+#    then set `model:` in vllm/qwen-next.yaml to the printed path
+
 # 1. vLLM
 bash vllm/install.sh
 sudo sed -i "s|^VLLM_API_KEY=.*|VLLM_API_KEY=$(uuidgen)|" /etc/vllm/vllm.env
