@@ -2,20 +2,20 @@
 set -euo pipefail
 
 # Download a model from the Hugging Face Hub into the default HF cache
-# (~/.cache/huggingface/hub, or $HF_HOME/hub, or $HF_HUB_CACHE if set).
-#
-# Prints the resulting snapshot path, which is what vllm/qwen-next.yaml's
-# `model:` field expects. vLLM also accepts the bare repo id and will resolve
-# it from this same cache.
+# (~/.cache/huggingface/hub, or $HF_HOME/hub, or $HF_HUB_CACHE if set),
+# then copy the snapshot (dereferencing symlinks) into ~/models/<dest-name>
+# so it is ready for vLLM and upload-model.sh.
 
 usage() {
     cat <<'USAGE'
 Usage: hf-download.sh <repo-id> [options]
 
 Arguments:
-  <repo-id>              e.g. Qwen/Qwen3-Next-80B-A3B-Instruct
+  <repo-id>              e.g. Qwen/Qwen3-32B-AWQ
 
 Options:
+  -d, --dest-name NAME   Name for the directory under ~/models/ (default: repo
+                         model slug lowercased, e.g. Qwen3-32B-AWQ -> qwen3-32b-awq)
   -r, --revision REF     Branch, tag or commit sha (default: main)
   -i, --include PATTERN  Only download matching files (repeatable)
   -e, --exclude PATTERN  Skip matching files (repeatable)
@@ -24,7 +24,7 @@ Options:
 
 Large repos often ship the same weights twice (.safetensors and .bin).
 Excluding the duplicates can halve the transfer:
-  hf-download.sh Qwen/Qwen3-Next-80B-A3B-Instruct --exclude '*.bin'
+  hf-download.sh Qwen/Qwen3-32B-AWQ --exclude '*.bin'
 
 Set HF_TOKEN for gated or private repos.
 USAGE
@@ -33,17 +33,19 @@ USAGE
 REPO_ID=""
 REVISION="main"
 DRY_RUN=0
+DEST_NAME=""
 INCLUDE=()
 EXCLUDE=()
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        -r|--revision) REVISION="${2:?--revision needs a value}"; shift 2 ;;
-        -i|--include)  INCLUDE+=("${2:?--include needs a value}"); shift 2 ;;
-        -e|--exclude)  EXCLUDE+=("${2:?--exclude needs a value}"); shift 2 ;;
-        --dry-run)     DRY_RUN=1; shift ;;
-        -h|--help)     usage; exit 0 ;;
-        -*)            echo "error: unknown option: $1" >&2; usage >&2; exit 1 ;;
+        -d|--dest-name) DEST_NAME="${2:?--dest-name needs a value}"; shift 2 ;;
+        -r|--revision)  REVISION="${2:?--revision needs a value}";   shift 2 ;;
+        -i|--include)   INCLUDE+=("${2:?--include needs a value}");  shift 2 ;;
+        -e|--exclude)   EXCLUDE+=("${2:?--exclude needs a value}");  shift 2 ;;
+        --dry-run)      DRY_RUN=1; shift ;;
+        -h|--help)      usage; exit 0 ;;
+        -*)             echo "error: unknown option: $1" >&2; usage >&2; exit 1 ;;
         *)
             if [[ -n "$REPO_ID" ]]; then
                 echo "error: unexpected argument: $1" >&2
@@ -71,17 +73,30 @@ if ! python3 -c 'import huggingface_hub' 2>/dev/null; then
     exit 1
 fi
 
+# Derive dest name from repo model slug if not provided
+if [[ -z "$DEST_NAME" ]]; then
+    DEST_NAME=$(echo "${REPO_ID##*/}" | tr '[:upper:]' '[:lower:]' | tr '_' '-')
+fi
+
+MODELS_DIR="$HOME/models"
+DEST_DIR="$MODELS_DIR/$DEST_NAME"
+
 echo "repo     : $REPO_ID"
 echo "revision : $REVISION"
+echo "dest     : $DEST_DIR"
 [[ ${#INCLUDE[@]} -gt 0 ]] && echo "include  : ${INCLUDE[*]}"
 [[ ${#EXCLUDE[@]} -gt 0 ]] && echo "exclude  : ${EXCLUDE[*]}"
 echo ""
 
+# Use a temp file to capture the snapshot path from Python without altering output format
+SNAP_FILE=$(mktemp)
+trap 'rm -f "$SNAP_FILE"' EXIT
+
 # Args go through argv, never interpolated into the Python source.
 PYTHON_ARGS=("$REPO_ID" "$REVISION" "$DRY_RUN" "${#INCLUDE[@]}" "${INCLUDE[@]+"${INCLUDE[@]}"}" "${EXCLUDE[@]+"${EXCLUDE[@]}"}")
 
-python3 - "${PYTHON_ARGS[@]}" <<'PYEOF'
-import sys
+_HF_SNAP_FILE="$SNAP_FILE" python3 - "${PYTHON_ARGS[@]}" <<'PYEOF'
+import sys, os
 from huggingface_hub import snapshot_download
 from huggingface_hub.constants import HF_HUB_CACHE
 
@@ -109,4 +124,41 @@ path = snapshot_download(
     ignore_patterns=ignore_patterns,
 )
 print(f"\nsnapshot : {path}")
+
+snap_file = os.environ.get('_HF_SNAP_FILE')
+if snap_file:
+    with open(snap_file, 'w') as f:
+        f.write(path)
 PYEOF
+
+if [[ "$DRY_RUN" -eq 1 ]]; then
+    exit 0
+fi
+
+SNAPSHOT_DIR=$(cat "$SNAP_FILE")
+
+if [[ -z "$SNAPSHOT_DIR" || ! -d "$SNAPSHOT_DIR" ]]; then
+    echo "error: could not determine snapshot path" >&2
+    exit 1
+fi
+
+# Move model files into ~/models/<dest-name>. The HF snapshot dir holds named
+# symlinks into blobs/ where the real files live. Resolve each symlink and mv
+# the blob to the destination under the snapshot's filename — same filesystem
+# so mv is a rename, no copy, no extra disk space.
+if [[ -d "$DEST_DIR" ]]; then
+    echo ""
+    echo "note: $DEST_DIR already exists — skipping move (delete it first to re-download)"
+else
+    echo ""
+    echo "Moving model files to $DEST_DIR ..."
+    mkdir -p "$DEST_DIR"
+    while IFS= read -r -d '' link; do
+        fname=$(basename "$link")
+        real=$(readlink -f "$link")
+        mv "$real" "$DEST_DIR/$fname"
+    done < <(find "$SNAPSHOT_DIR" -maxdepth 1 -type l -print0)
+    HF_MODEL_CACHE="${SNAPSHOT_DIR%/snapshots/*}"
+    rm -rf "$HF_MODEL_CACHE"
+    echo "Done. Model ready at $DEST_DIR"
+fi
