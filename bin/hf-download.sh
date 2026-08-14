@@ -158,7 +158,16 @@ else
         real=$(readlink -f "$link")
         mv "$real" "$DEST_DIR/$fname"
     done < <(find "$SNAPSHOT_DIR" -maxdepth 1 -type l -print0)
+    # Only delete a path that really is the cache dir for one model: the strip
+    # must have matched, and what remains must be a models--<owner>--<repo> dir.
+    # Without this an unexpected snapshot path would leave HF_MODEL_CACHE equal
+    # to SNAPSHOT_DIR, and the rm would take out the snapshot itself.
     HF_MODEL_CACHE="${SNAPSHOT_DIR%/snapshots/*}"
-    rm -rf "$HF_MODEL_CACHE"
+    if [[ "$HF_MODEL_CACHE" == "$SNAPSHOT_DIR" || "${HF_MODEL_CACHE##*/}" != models--* ]]; then
+        echo "warning: $SNAPSHOT_DIR is not a models--*/snapshots/<sha> path" >&2
+        echo "         leaving the HF cache untouched — remove it by hand if you want the space" >&2
+    else
+        rm -rf "$HF_MODEL_CACHE"
+    fi
     echo "Done. Model ready at $DEST_DIR"
 fi
